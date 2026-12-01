@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import { User } from './user.entity';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class UsersService {
@@ -24,11 +26,20 @@ export class UsersService {
   }
 
   findAll(): Promise<User[]> {
-    return this.repo.find();
+    return this.repo.find({ order: { createdAt: 'ASC' } });
   }
 
   async update(id: string, data: Partial<User>): Promise<User> {
     const user = await this.findById(id);
     return this.repo.save(Object.assign(user, data));
+  }
+
+  async updateProfile(id: string, dto: UpdateProfileDto): Promise<User> {
+    const changes: Partial<User> = {};
+    if (dto.name) changes.name = dto.name;
+    if (dto.password) {
+      changes.passwordHash = await bcrypt.hash(dto.password, 10);
+    }
+    return this.update(id, changes);
   }
 }
