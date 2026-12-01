@@ -1,0 +1,102 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
+import { Role } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
+import { Task, TaskStatus } from './task.entity';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
+
+export interface Actor {
+  id: string;
+  role: Role | string;
+}
+
+@Injectable()
+export class TasksService {
+  constructor(
+    @InjectRepository(Task) private readonly repo: Repository<Task>,
+    private readonly users: UsersService,
+  ) {}
+
+  async create(dto: CreateTaskDto, actor: Actor): Promise<Task> {
+    if (dto.assignedToId) await this.users.findById(dto.assignedToId);
+
+    const task = this.repo.create({
+      title: dto.title,
+      description: dto.description ?? null,
+      status: dto.status,
+      priority: dto.priority,
+      dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+      createdById: actor.id,
+      assignedToId: dto.assignedToId ?? null,
+    });
+    const saved = await this.repo.save(task);
+    return this.findOne(saved.id);
+  }
+
+  findAll(filters: {
+    status?: TaskStatus;
+    assignedToId?: string;
+  }): Promise<Task[]> {
+    const where: FindOptionsWhere<Task> = {};
+    if (filters.status) where.status = filters.status;
+    if (filters.assignedToId) where.assignedToId = filters.assignedToId;
+    return this.repo.find({ where, order: { createdAt: 'DESC' } });
+  }
+
+  async findOne(id: string): Promise<Task> {
+    const task = await this.repo.findOne({ where: { id } });
+    if (!task) throw new NotFoundException('Task not found');
+    return task;
+  }
+
+  async update(id: string, dto: UpdateTaskDto, actor: Actor): Promise<Task> {
+    const task = await this.findOne(id);
+    this.assertCanEdit(task, actor);
+
+    if (dto.title !== undefined) task.title = dto.title;
+    if (dto.description !== undefined) task.description = dto.description;
+    if (dto.status !== undefined) task.status = dto.status;
+    if (dto.priority !== undefined) task.priority = dto.priority;
+    if (dto.dueDate !== undefined) task.dueDate = new Date(dto.dueDate);
+
+    await this.repo.save(task);
+    return this.findOne(id);
+  }
+
+  async assign(id: string, userId: string, actor: Actor): Promise<Task> {
+    const task = await this.findOne(id);
+    this.assertCanEdit(task, actor);
+
+    const assignee = await this.users.findById(userId);
+    task.assignedTo = assignee;
+    task.assignedToId = assignee.id;
+
+    await this.repo.save(task);
+    return this.findOne(id);
+  }
+
+  async remove(id: string, actor: Actor): Promise<{ deleted: boolean }> {
+    const task = await this.findOne(id);
+    const isAdmin = actor.role === Role.ADMIN;
+    if (!isAdmin && task.createdById !== actor.id) {
+      throw new ForbiddenException('Only the creator or an admin can delete');
+    }
+    await this.repo.remove(task);
+    return { deleted: true };
+  }
+
+  private assertCanEdit(task: Task, actor: Actor): void {
+    const isAdmin = actor.role === Role.ADMIN;
+    const isCreator = task.createdById === actor.id;
+    const isAssignee = task.assignedToId === actor.id;
+    if (!isAdmin && !isCreator && !isAssignee) {
+      throw new ForbiddenException('You cannot modify this task');
+    }
+  }
+}
