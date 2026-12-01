@@ -1,21 +1,9 @@
-# dependencies
 node_modules/
-
-# build output
-dist/
-
-# environment files (secrets)
 .env
 .env.*
 !.env.example
-
-# logs
-*.log
-npm-debug.log*
-
-# test coverage
+dist/
+.next/
 coverage/
-
-# OS / editor
+*.tsbuildinfo
 .DS_Store
-.vscode/
