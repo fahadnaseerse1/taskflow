@@ -7,12 +7,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { Role } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { EventsService } from '../events/events.service';
+import { EventType } from '../events/event-log.schema';
 import { Task, TaskStatus } from './task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 
 export interface Actor {
   id: string;
+  email?: string;
   role: Role | string;
 }
 
@@ -21,6 +24,7 @@ export class TasksService {
   constructor(
     @InjectRepository(Task) private readonly repo: Repository<Task>,
     private readonly users: UsersService,
+    private readonly events: EventsService,
   ) {}
 
   async create(dto: CreateTaskDto, actor: Actor): Promise<Task> {
@@ -36,6 +40,15 @@ export class TasksService {
       assignedToId: dto.assignedToId ?? null,
     });
     const saved = await this.repo.save(task);
+
+    await this.events.log({
+      type: EventType.TASK_CREATED,
+      actorId: actor.id,
+      actorName: actor.email,
+      taskId: saved.id,
+      payload: { title: saved.title, assignedToId: saved.assignedToId },
+    });
+
     return this.findOne(saved.id);
   }
 
@@ -66,6 +79,15 @@ export class TasksService {
     if (dto.dueDate !== undefined) task.dueDate = new Date(dto.dueDate);
 
     await this.repo.save(task);
+
+    await this.events.log({
+      type: EventType.TASK_UPDATED,
+      actorId: actor.id,
+      actorName: actor.email,
+      taskId: id,
+      payload: { changes: { ...dto } },
+    });
+
     return this.findOne(id);
   }
 
@@ -78,6 +100,19 @@ export class TasksService {
     task.assignedToId = assignee.id;
 
     await this.repo.save(task);
+
+    await this.events.log({
+      type: EventType.TASK_ASSIGNED,
+      actorId: actor.id,
+      actorName: actor.email,
+      taskId: id,
+      payload: {
+        title: task.title,
+        assigneeId: assignee.id,
+        assigneeEmail: assignee.email,
+      },
+    });
+
     return this.findOne(id);
   }
 
@@ -87,7 +122,18 @@ export class TasksService {
     if (!isAdmin && task.createdById !== actor.id) {
       throw new ForbiddenException('Only the creator or an admin can delete');
     }
+
+    const title = task.title;
     await this.repo.remove(task);
+
+    await this.events.log({
+      type: EventType.TASK_DELETED,
+      actorId: actor.id,
+      actorName: actor.email,
+      taskId: id,
+      payload: { title },
+    });
+
     return { deleted: true };
   }
 
