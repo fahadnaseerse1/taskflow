@@ -24,6 +24,11 @@ export class UsersController {
     return this.users.updateProfile(req.user.id, dto);
   }
 
+  @Get('assignable')
+  findAssignable() {
+    return this.users.findAssignable();
+  }
+
   @Get()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)

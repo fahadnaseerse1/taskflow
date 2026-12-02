@@ -29,6 +29,13 @@ export class UsersService {
     return this.repo.find({ order: { createdAt: 'ASC' } });
   }
 
+  findAssignable(): Promise<{ id: string; name: string; email: string }[]> {
+    return this.repo.find({
+      select: { id: true, name: true, email: true },
+      order: { name: 'ASC' },
+    });
+  }
+
   async update(id: string, data: Partial<User>): Promise<User> {
     const user = await this.findById(id);
     return this.repo.save(Object.assign(user, data));
