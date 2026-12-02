@@ -1,29 +1,45 @@
-import ThemeToggle from '../components/ThemeToggle'
-import { useAuth } from '../context/useAuth'
+import Sidebar from '../components/Sidebar'
+import StatCard from '../components/StatCard'
+import TaskTable from '../components/TaskTable'
+import { useTasks } from '../hooks/useTasks'
+import { getErrorMessage } from '../lib/errors'
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth()
+  const { data: tasks, isPending, isError, error, refetch } = useTasks()
+
+  const count = (status: string) =>
+    tasks?.filter((t) => t.status === status).length ?? 0
 
   return (
-    <div className="min-h-screen bg-page text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-side px-6 py-3">
-        <h1 className="text-xl font-bold text-acc">TaskFlow</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <ThemeToggle />
-          <span className="text-sm text-muted">
-            {user?.name} ({user?.role})
-          </span>
-          <button
-            onClick={logout}
-            className="min-h-11 rounded-lg border border-line px-4 py-2 text-sm font-semibold"
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
-      <main className="p-6">
-        <h2 className="text-2xl font-bold">Dashboard</h2>
-        <p className="mt-2 text-muted">Your tasks will appear here.</p>
+    <div className="min-h-screen bg-page text-ink md:flex">
+      <Sidebar />
+      <main className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-9">
+        <h1 className="text-3xl font-bold">Dashboard</h1>
+
+        {isPending && <p className="text-muted">Loading tasks…</p>}
+
+        {isError && (
+          <div role="alert" className="flex flex-col items-start gap-3">
+            <p>{getErrorMessage(error)}</p>
+            <button
+              onClick={() => refetch()}
+              className="min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {tasks && (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <StatCard label="To do" value={count('TODO')} />
+              <StatCard label="In progress" value={count('IN_PROGRESS')} />
+              <StatCard label="Done" value={count('DONE')} />
+            </div>
+            <TaskTable tasks={tasks} />
+          </>
+        )}
       </main>
     </div>
   )
