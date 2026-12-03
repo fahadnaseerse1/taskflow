@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import StatCard from '../components/StatCard'
+import TaskFormDialog from '../components/TaskFormDialog'
 import TaskTable from '../components/TaskTable'
 import { useTasks } from '../hooks/useTasks'
 import { getErrorMessage } from '../lib/errors'
 
 export default function DashboardPage() {
   const { data: tasks, isPending, isError, error, refetch } = useTasks()
+  const [creating, setCreating] = useState(false)
 
   const count = (status: string) =>
     tasks?.filter((t) => t.status === status).length ?? 0
@@ -14,7 +17,15 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-page text-ink md:flex">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-9">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <button
+            onClick={() => setCreating(true)}
+            className="min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink"
+          >
+            + New task
+          </button>
+        </div>
 
         {isPending && <p className="text-muted">Loading tasks…</p>}
 
@@ -41,6 +52,8 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+
+      {creating && <TaskFormDialog onClose={() => setCreating(false)} />}
     </div>
   )
 }
