@@ -5,6 +5,7 @@ import TaskFormDialog from '../components/TaskFormDialog'
 import TaskTable from '../components/TaskTable'
 import { useAuth } from '../context/useAuth'
 import { useAssignableUsers } from '../hooks/useAssignableUsers'
+import { useLiveTasks } from '../hooks/useLiveTasks'
 import {
   useAssignTask,
   useDeleteTask,
@@ -20,6 +21,7 @@ export default function DashboardPage() {
   const updateStatus = useUpdateTaskStatus()
   const assignTask = useAssignTask()
   const deleteTask = useDeleteTask()
+  const live = useLiveTasks(!!user)
 
   const [creating, setCreating] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -37,7 +39,19 @@ export default function DashboardPage() {
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <div className="flex flex-wrap items-center gap-4">
+            <h1 className="text-3xl font-bold">Dashboard</h1>
+            <span
+              role="status"
+              className="flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm text-muted"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${live ? 'bg-acc' : 'bg-line'}`}
+              />
+              {live ? 'Live' : 'Offline'}
+            </span>
+          </div>
           <button
             onClick={() => setCreating(true)}
             className="min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink"
