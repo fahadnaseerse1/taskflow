@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import { TOKEN_KEY } from '../lib/api'
@@ -7,9 +7,18 @@ import type { Task } from '../types'
 
 const SOCKET_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001'
 
-export function useLiveTasks(enabled: boolean): boolean {
+export function useLiveTasks(
+  enabled: boolean,
+  onAssigned?: (task: Task) => void,
+): boolean {
   const queryClient = useQueryClient()
   const [connected, setConnected] = useState(false)
+
+  // Keep the latest callback without reconnecting the socket when it changes
+  const onAssignedRef = useRef(onAssigned)
+  useEffect(() => {
+    onAssignedRef.current = onAssigned
+  }, [onAssigned])
 
   useEffect(() => {
     if (!enabled) return
@@ -49,6 +58,10 @@ export function useLiveTasks(enabled: boolean): boolean {
       queryClient.setQueryData<Task[]>(tasksKey, (old) =>
         old?.filter((t) => t.id !== id),
       )
+    })
+
+    socket.on('task:assigned', (task: Task) => {
+      onAssignedRef.current?.(task)
     })
 
     return () => {

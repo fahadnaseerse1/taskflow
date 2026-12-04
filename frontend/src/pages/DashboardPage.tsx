@@ -4,6 +4,7 @@ import StatCard from '../components/StatCard'
 import TaskFormDialog from '../components/TaskFormDialog'
 import TaskTable from '../components/TaskTable'
 import { useAuth } from '../context/useAuth'
+import { useToast } from '../context/useToast'
 import { useAssignableUsers } from '../hooks/useAssignableUsers'
 import { useLiveTasks } from '../hooks/useLiveTasks'
 import {
@@ -16,12 +17,15 @@ import { getErrorMessage } from '../lib/errors'
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { notify } = useToast()
   const { data: tasks, isPending, isError, error, refetch } = useTasks()
   const { data: users } = useAssignableUsers()
   const updateStatus = useUpdateTaskStatus()
   const assignTask = useAssignTask()
   const deleteTask = useDeleteTask()
-  const live = useLiveTasks(!!user)
+  const live = useLiveTasks(!!user, (task) =>
+    notify(`You were assigned "${task.title}"`),
+  )
 
   const [creating, setCreating] = useState(false)
   const [actionError, setActionError] = useState('')
