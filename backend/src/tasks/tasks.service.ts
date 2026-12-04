@@ -9,6 +9,7 @@ import { Role } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { Task, TaskStatus } from './task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -25,6 +26,7 @@ export class TasksService {
     @InjectRepository(Task) private readonly repo: Repository<Task>,
     private readonly users: UsersService,
     private readonly events: EventsService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   async create(dto: CreateTaskDto, actor: Actor): Promise<Task> {
@@ -49,7 +51,12 @@ export class TasksService {
       payload: { title: saved.title, assignedToId: saved.assignedToId },
     });
 
-    return this.findOne(saved.id);
+    const full = await this.findOne(saved.id);
+    this.realtime.taskCreated(full);
+    if (full.assignedToId && full.assignedToId !== actor.id) {
+      this.realtime.taskAssigned(full.assignedToId, full);
+    }
+    return full;
   }
 
   findAll(filters: {
@@ -88,7 +95,9 @@ export class TasksService {
       payload: { changes: { ...dto } },
     });
 
-    return this.findOne(id);
+    const full = await this.findOne(id);
+    this.realtime.taskUpdated(full);
+    return full;
   }
 
   async assign(id: string, userId: string, actor: Actor): Promise<Task> {
@@ -113,7 +122,12 @@ export class TasksService {
       },
     });
 
-    return this.findOne(id);
+    const full = await this.findOne(id);
+    this.realtime.taskUpdated(full);
+    if (assignee.id !== actor.id) {
+      this.realtime.taskAssigned(assignee.id, full);
+    }
+    return full;
   }
 
   async remove(id: string, actor: Actor): Promise<{ deleted: boolean }> {
@@ -134,6 +148,7 @@ export class TasksService {
       payload: { title },
     });
 
+    this.realtime.taskDeleted(id);
     return { deleted: true };
   }
 
