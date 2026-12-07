@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'USER'
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'USER'
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH'
 

@@ -1,5 +1,6 @@
 import type { AssignableUser } from '../hooks/useAssignableUsers'
 import type { Task, TaskStatus, User } from '../types'
+import { hasAdminPower } from '../lib/roles'
 import {
   PRIORITY_CLASS,
   PRIORITY_LABEL,
@@ -42,7 +43,7 @@ export default function TaskTable({
     )
   }
 
-  const isAdmin = currentUser.role === 'ADMIN'
+  const isAdmin = hasAdminPower(currentUser.role)
 
   return (
     <div className="overflow-hidden rounded-xl border border-line">

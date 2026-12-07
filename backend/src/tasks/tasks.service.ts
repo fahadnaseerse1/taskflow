@@ -10,6 +10,7 @@ import { UsersService } from '../users/users.service';
 import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { hasAdminPower } from '../common/role-utils';
 import { Task, TaskStatus } from './task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -132,8 +133,7 @@ export class TasksService {
 
   async remove(id: string, actor: Actor): Promise<{ deleted: boolean }> {
     const task = await this.findOne(id);
-    const isAdmin = actor.role === Role.ADMIN;
-    if (!isAdmin && task.createdById !== actor.id) {
+    if (!hasAdminPower(actor.role) && task.createdById !== actor.id) {
       throw new ForbiddenException('Only the creator or an admin can delete');
     }
 
@@ -153,10 +153,9 @@ export class TasksService {
   }
 
   private assertCanEdit(task: Task, actor: Actor): void {
-    const isAdmin = actor.role === Role.ADMIN;
     const isCreator = task.createdById === actor.id;
     const isAssignee = task.assignedToId === actor.id;
-    if (!isAdmin && !isCreator && !isAssignee) {
+    if (!hasAdminPower(actor.role) && !isCreator && !isAssignee) {
       throw new ForbiddenException('You cannot modify this task');
     }
   }

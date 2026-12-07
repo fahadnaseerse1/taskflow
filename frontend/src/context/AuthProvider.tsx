@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AuthContext } from './auth-context'
 import { api, TOKEN_KEY } from '../lib/api'
 import { queryClient } from '../lib/queryClient'
+import { hasAdminPower } from '../lib/roles'
 import type { AuthResponse, User } from '../types'
 
 function readToken(): string | null {
@@ -69,7 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, isAdmin: user?.role === 'ADMIN', login, register, logout }),
+    () => ({
+      user,
+      loading,
+      isAdmin: hasAdminPower(user?.role),
+      login,
+      register,
+      logout,
+    }),
     [user, loading, login, register, logout],
   )
 
