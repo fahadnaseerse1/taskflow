@@ -9,9 +9,14 @@ import {
 } from '@nestjs/websockets';
 import { instanceToPlain } from 'class-transformer';
 import { Server, Socket } from 'socket.io';
+import { hasAdminPower } from '../common/role-utils';
+import { Task } from '../tasks/task.entity';
+import { UsersService } from '../users/users.service';
 
-export const TASKS_ROOM = 'tasks';
+export const ADMINS_ROOM = 'admins';
 export const userRoom = (userId: string) => `user:${userId}`;
+
+type MaybeId = string | null | undefined;
 
 @WebSocketGateway({
   cors: { origin: ['http://localhost:5173'], credentials: true },
@@ -25,6 +30,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   constructor(
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly users: UsersService,
   ) {}
 
   async handleConnection(client: Socket): Promise<void> {
@@ -38,9 +44,15 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
       });
 
-      client.data.userId = payload.sub;
-      await client.join([TASKS_ROOM, userRoom(payload.sub)]);
-      this.logger.log(`Client connected: user ${payload.sub}`);
+      // The role comes from the database, not from the token
+      const user = await this.users.findById(payload.sub);
+
+      const rooms = [userRoom(user.id)];
+      if (hasAdminPower(user.role)) rooms.push(ADMINS_ROOM);
+
+      client.data.userId = user.id;
+      await client.join(rooms);
+      this.logger.log(`Client connected: user ${user.id}`);
     } catch {
       this.logger.warn('Rejected a socket connection with an invalid token');
       client.emit('auth:error', { message: 'Invalid or missing token' });
@@ -60,19 +72,40 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     return instanceToPlain(task);
   }
 
-  taskCreated(task: unknown): void {
-    this.server.to(TASKS_ROOM).emit('task:created', this.safe(task));
+  // Admins plus the given users, each socket receiving the event once
+  private audience(userIds: MaybeId[]) {
+    let target = this.server.to(ADMINS_ROOM);
+    for (const id of new Set(userIds)) {
+      if (id) target = target.to(userRoom(id));
+    }
+    return target;
   }
 
-  taskUpdated(task: unknown): void {
-    this.server.to(TASKS_ROOM).emit('task:updated', this.safe(task));
+  taskCreated(task: Task): void {
+    this.audience([task.createdById, task.assignedToId]).emit(
+      'task:created',
+      this.safe(task),
+    );
   }
 
-  taskDeleted(id: string): void {
-    this.server.to(TASKS_ROOM).emit('task:deleted', { id });
+  taskUpdated(task: Task): void {
+    this.audience([task.createdById, task.assignedToId]).emit(
+      'task:updated',
+      this.safe(task),
+    );
   }
 
-  taskAssigned(userId: string, task: unknown): void {
+  taskDeleted(id: string, userIds: MaybeId[]): void {
+    this.audience(userIds).emit('task:deleted', { id });
+  }
+
+  // Tells one person to drop a task from their list (for example after a
+  // reassignment), without deleting it for anyone else.
+  taskRemovedFrom(userId: string, id: string): void {
+    this.server.to(userRoom(userId)).emit('task:deleted', { id });
+  }
+
+  taskAssigned(userId: string, task: Task): void {
     this.server.to(userRoom(userId)).emit('task:assigned', this.safe(task));
   }
 }

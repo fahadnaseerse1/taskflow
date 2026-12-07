@@ -33,6 +33,15 @@ export function useLiveTasks(
 
     const socket = io(SOCKET_URL, { auth: { token } })
 
+    const upsert = (task: Task) => {
+      queryClient.setQueryData<Task[]>(tasksKey, (old) => {
+        if (!old) return old
+        return old.some((t) => t.id === task.id)
+          ? old.map((t) => (t.id === task.id ? task : t))
+          : [task, ...old]
+      })
+    }
+
     socket.on('connect', () => {
       setConnected(true)
       // Catch up on anything missed while offline
@@ -40,19 +49,8 @@ export function useLiveTasks(
     })
     socket.on('disconnect', () => setConnected(false))
 
-    socket.on('task:created', (task: Task) => {
-      queryClient.setQueryData<Task[]>(tasksKey, (old) => {
-        if (!old) return old
-        if (old.some((t) => t.id === task.id)) return old
-        return [task, ...old]
-      })
-    })
-
-    socket.on('task:updated', (task: Task) => {
-      queryClient.setQueryData<Task[]>(tasksKey, (old) =>
-        old?.map((t) => (t.id === task.id ? task : t)),
-      )
-    })
+    socket.on('task:created', upsert)
+    socket.on('task:updated', upsert)
 
     socket.on('task:deleted', ({ id }: { id: string }) => {
       queryClient.setQueryData<Task[]>(tasksKey, (old) =>

@@ -60,8 +60,6 @@ export class TasksService {
     return full;
   }
 
-  // Admins see every task. Everyone else sees only tasks assigned to
-  // them or created by them.
   findAll(
     filters: { status?: TaskStatus; assignedToId?: string },
     actor: Actor,
@@ -91,7 +89,8 @@ export class TasksService {
   // For API requests. A task you may not see looks like it does not exist.
   async findOneFor(id: string, actor: Actor): Promise<Task> {
     const task = await this.findOne(id);
-    if (!this.canView(task, actor)) throw new NotFoundException('Task not found');
+    if (!this.canView(task, actor))
+      throw new NotFoundException('Task not found');
     return task;
   }
 
@@ -124,6 +123,7 @@ export class TasksService {
     const task = await this.findOne(id);
     this.assertCanEdit(task, actor);
 
+    const previousAssigneeId = task.assignedToId;
     const assignee = await this.users.findById(userId);
     task.assignedTo = assignee;
     task.assignedToId = assignee.id;
@@ -147,6 +147,20 @@ export class TasksService {
     if (assignee.id !== actor.id) {
       this.realtime.taskAssigned(assignee.id, full);
     }
+
+    if (
+      previousAssigneeId &&
+      previousAssigneeId !== assignee.id &&
+      previousAssigneeId !== full.createdById
+    ) {
+      const previous = await this.users
+        .findById(previousAssigneeId)
+        .catch(() => null);
+      if (previous && !hasAdminPower(previous.role)) {
+        this.realtime.taskRemovedFrom(previous.id, id);
+      }
+    }
+
     return full;
   }
 
@@ -156,6 +170,7 @@ export class TasksService {
       throw new ForbiddenException('Only the creator or an admin can delete');
     }
 
+    const { createdById, assignedToId } = task;
     const title = task.title;
     await this.repo.remove(task);
 
@@ -167,7 +182,7 @@ export class TasksService {
       payload: { title },
     });
 
-    this.realtime.taskDeleted(id);
+    this.realtime.taskDeleted(id, [createdById, assignedToId]);
     return { deleted: true };
   }
 
