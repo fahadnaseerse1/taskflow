@@ -37,6 +37,10 @@ export class AuthService {
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
     }
+ 
+    if (!user.isActive) {
+      throw new UnauthorizedException('This account has been deactivated');
+    }
     return this.buildResponse(user);
   }
 

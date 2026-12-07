@@ -31,6 +31,7 @@ export class UsersService {
 
   findAssignable(): Promise<{ id: string; name: string; email: string }[]> {
     return this.repo.find({
+      where: { isActive: true },
       select: { id: true, name: true, email: true },
       order: { name: 'ASC' },
     });

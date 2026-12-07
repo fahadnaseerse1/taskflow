@@ -17,11 +17,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  // The role comes from the database, not from the token, so a role
-  // change takes effect on the very next request.
   async validate(payload: { sub: string }) {
     const user = await this.users.findById(payload.sub).catch(() => null);
-    if (!user) throw new UnauthorizedException();
+    if (!user || !user.isActive) throw new UnauthorizedException();
     return { id: user.id, email: user.email, role: user.role };
   }
 }
