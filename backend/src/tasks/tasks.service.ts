@@ -60,19 +60,38 @@ export class TasksService {
     return full;
   }
 
-  findAll(filters: {
-    status?: TaskStatus;
-    assignedToId?: string;
-  }): Promise<Task[]> {
-    const where: FindOptionsWhere<Task> = {};
-    if (filters.status) where.status = filters.status;
-    if (filters.assignedToId) where.assignedToId = filters.assignedToId;
+  // Admins see every task. Everyone else sees only tasks assigned to
+  // them or created by them.
+  findAll(
+    filters: { status?: TaskStatus; assignedToId?: string },
+    actor: Actor,
+  ): Promise<Task[]> {
+    const base: FindOptionsWhere<Task> = {};
+    if (filters.status) base.status = filters.status;
+    if (filters.assignedToId) base.assignedToId = filters.assignedToId;
+
+    const where: FindOptionsWhere<Task> | FindOptionsWhere<Task>[] =
+      hasAdminPower(actor.role)
+        ? base
+        : [
+            { ...base, assignedToId: filters.assignedToId ?? actor.id },
+            { ...base, createdById: actor.id },
+          ];
+
     return this.repo.find({ where, order: { createdAt: 'DESC' } });
   }
 
+  // Internal lookup with no visibility check
   async findOne(id: string): Promise<Task> {
     const task = await this.repo.findOne({ where: { id } });
     if (!task) throw new NotFoundException('Task not found');
+    return task;
+  }
+
+  // For API requests. A task you may not see looks like it does not exist.
+  async findOneFor(id: string, actor: Actor): Promise<Task> {
+    const task = await this.findOne(id);
+    if (!this.canView(task, actor)) throw new NotFoundException('Task not found');
     return task;
   }
 
@@ -150,6 +169,14 @@ export class TasksService {
 
     this.realtime.taskDeleted(id);
     return { deleted: true };
+  }
+
+  private canView(task: Task, actor: Actor): boolean {
+    return (
+      hasAdminPower(actor.role) ||
+      task.createdById === actor.id ||
+      task.assignedToId === actor.id
+    );
   }
 
   private assertCanEdit(task: Task, actor: Actor): void {

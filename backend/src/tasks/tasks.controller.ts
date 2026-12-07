@@ -32,16 +32,20 @@ export class TasksController {
   @Get()
   findAll(
     @Query('status', new ParseEnumPipe(TaskStatus, { optional: true }))
-    status?: TaskStatus,
+    status: TaskStatus | undefined,
     @Query('assignedToId', new ParseUUIDPipe({ optional: true }))
-    assignedToId?: string,
+    assignedToId: string | undefined,
+    @Req() req: { user: Actor },
   ) {
-    return this.tasks.findAll({ status, assignedToId });
+    return this.tasks.findAll({ status, assignedToId }, req.user);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.tasks.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: Actor },
+  ) {
+    return this.tasks.findOneFor(id, req.user);
   }
 
   @Patch(':id')
