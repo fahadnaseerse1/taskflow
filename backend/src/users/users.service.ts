@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { User } from './user.entity';
+import { Role, User } from './user.entity';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
@@ -29,11 +29,18 @@ export class UsersService {
     return this.repo.find({ order: { createdAt: 'ASC' } });
   }
 
+  // Only active users can receive tasks
   findAssignable(): Promise<{ id: string; name: string; email: string }[]> {
     return this.repo.find({
       where: { isActive: true },
       select: { id: true, name: true, email: true },
       order: { name: 'ASC' },
+    });
+  }
+
+  countActiveSuperAdmins(): Promise<number> {
+    return this.repo.count({
+      where: { role: Role.SUPER_ADMIN, isActive: true },
     });
   }
 
