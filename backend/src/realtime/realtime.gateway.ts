@@ -44,8 +44,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
       });
 
-      // The role comes from the database, not from the token
       const user = await this.users.findById(payload.sub);
+      if (!user.isActive) throw new Error('Inactive user');
 
       const rooms = [userRoom(user.id)];
       if (hasAdminPower(user.role)) rooms.push(ADMINS_ROOM);
@@ -64,21 +64,28 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (client.data.userId) {
       this.logger.log(`Client disconnected: user ${client.data.userId}`);
     }
-  }
+  } 
 
-  // Applies the @Exclude() rules (for example passwordHash) that normally
-  // run only for HTTP responses, so nothing private leaves through a socket.
   private safe(task: unknown): unknown {
     return instanceToPlain(task);
   }
 
-  // Admins plus the given users, each socket receiving the event once
   private audience(userIds: MaybeId[]) {
     let target = this.server.to(ADMINS_ROOM);
     for (const id of new Set(userIds)) {
       if (id) target = target.to(userRoom(id));
     }
     return target;
+  }
+
+  syncRole(userId: string, role: string): void {
+    const sockets = this.server.in(userRoom(userId));
+    if (hasAdminPower(role)) sockets.socketsJoin(ADMINS_ROOM);
+    else sockets.socketsLeave(ADMINS_ROOM);
+  }
+
+  disconnectUser(userId: string): void {
+    this.server.in(userRoom(userId)).disconnectSockets(true);
   }
 
   taskCreated(task: Task): void {
@@ -99,8 +106,6 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     this.audience(userIds).emit('task:deleted', { id });
   }
 
-  // Tells one person to drop a task from their list (for example after a
-  // reassignment), without deleting it for anyone else.
   taskRemovedFrom(userId: string, id: string): void {
     this.server.to(userRoom(userId)).emit('task:deleted', { id });
   }
