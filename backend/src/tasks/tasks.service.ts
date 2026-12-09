@@ -60,6 +60,8 @@ export class TasksService {
     return full;
   }
 
+  // Admins see every task. Everyone else sees only tasks assigned to
+  // them or created by them, whatever filters they send.
   findAll(
     filters: { status?: TaskStatus; assignedToId?: string },
     actor: Actor,
@@ -68,13 +70,19 @@ export class TasksService {
     if (filters.status) base.status = filters.status;
     if (filters.assignedToId) base.assignedToId = filters.assignedToId;
 
-    const where: FindOptionsWhere<Task> | FindOptionsWhere<Task>[] =
-      hasAdminPower(actor.role)
-        ? base
-        : [
-            { ...base, assignedToId: filters.assignedToId ?? actor.id },
-            { ...base, createdById: actor.id },
-          ];
+    let where: FindOptionsWhere<Task> | FindOptionsWhere<Task>[];
+    if (hasAdminPower(actor.role)) {
+      where = base;
+    } else if (!filters.assignedToId || filters.assignedToId === actor.id) {
+      where = [
+        { ...base, assignedToId: actor.id },
+        { ...base, createdById: actor.id },
+      ];
+    } else {
+      // Asking for someone else's tasks only returns the ones this user
+      // created for that person.
+      where = [{ ...base, createdById: actor.id }];
+    }
 
     return this.repo.find({ where, order: { createdAt: 'DESC' } });
   }
@@ -89,8 +97,7 @@ export class TasksService {
   // For API requests. A task you may not see looks like it does not exist.
   async findOneFor(id: string, actor: Actor): Promise<Task> {
     const task = await this.findOne(id);
-    if (!this.canView(task, actor))
-      throw new NotFoundException('Task not found');
+    if (!this.canView(task, actor)) throw new NotFoundException('Task not found');
     return task;
   }
 
@@ -148,6 +155,8 @@ export class TasksService {
       this.realtime.taskAssigned(assignee.id, full);
     }
 
+    // The previous assignee can no longer see this task, unless they
+    // created it or are an admin.
     if (
       previousAssigneeId &&
       previousAssigneeId !== assignee.id &&
@@ -170,6 +179,7 @@ export class TasksService {
       throw new ForbiddenException('Only the creator or an admin can delete');
     }
 
+    // Remember who could see it, because removing clears the entity's id
     const { createdById, assignedToId } = task;
     const title = task.title;
     await this.repo.remove(task);
