@@ -4,6 +4,7 @@ import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import UsersPage from './pages/UsersPage'
 
 export default function App() {
   return (
@@ -22,7 +23,7 @@ export default function App() {
         path="/admin/users"
         element={
           <ProtectedRoute superAdminOnly>
-            <AdminPage title="Users" />
+            <UsersPage />
           </ProtectedRoute>
         }
       />
