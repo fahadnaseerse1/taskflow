@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
+import ActivityPage from './pages/ActivityPage'
 import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
@@ -31,7 +32,7 @@ export default function App() {
         path="/admin/activity"
         element={
           <ProtectedRoute superAdminOnly>
-            <AdminPage title="Activity log" />
+            <ActivityPage />
           </ProtectedRoute>
         }
       />
