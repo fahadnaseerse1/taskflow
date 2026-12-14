@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+﻿import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -21,6 +21,16 @@ export class UsersService {
 
   async findById(id: string): Promise<User> {
     const user = await this.repo.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  // Includes the linked role, so the rights can be worked out
+  async findByIdWithRole(id: string): Promise<User> {
+    const user = await this.repo.findOne({
+      where: { id },
+      relations: { accessRole: true },
+    });
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
