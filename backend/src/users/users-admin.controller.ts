@@ -1,4 +1,4 @@
-import {
+﻿import {
   Body,
   Controller,
   Param,
@@ -44,7 +44,7 @@ export class UsersAdminController {
     @Body() dto: ChangeRoleDto,
     @Req() req: { user: AdminActor },
   ) {
-    return this.admin.changeRole(id, dto.role, req.user);
+    return this.admin.changeRole(id, dto, req.user);
   }
 
   @Patch(':id/active')

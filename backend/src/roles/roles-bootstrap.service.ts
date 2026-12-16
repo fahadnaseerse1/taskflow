@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+﻿import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../users/user.entity';
@@ -9,6 +9,9 @@ import {
   SUPER_ADMIN_ROLE_NAME,
 } from './permissions';
 
+// Runs on every start. The three system roles are always ensured. The other
+// starter roles are created only on an empty database, so a role that a
+// Super Admin deleted or renamed does not come back.
 @Injectable()
 export class RolesBootstrapService implements OnApplicationBootstrap {
   private readonly logger = new Logger(RolesBootstrapService.name);
@@ -24,19 +27,23 @@ export class RolesBootstrapService implements OnApplicationBootstrap {
   }
 
   private async ensureDefaultRoles(): Promise<void> {
+    const total = await this.roles.count();
+
     for (const def of DEFAULT_ROLES) {
       const existing = await this.roles.findOne({ where: { name: def.name } });
 
       if (!existing) {
-        await this.roles.save(
-          this.roles.create({
-            name: def.name,
-            description: def.description,
-            isSystem: def.isSystem,
-            permissions: def.permissions,
-          }),
-        );
-        this.logger.log(`Created role "${def.name}"`);
+        if (def.isSystem || total === 0) {
+          await this.roles.save(
+            this.roles.create({
+              name: def.name,
+              description: def.description,
+              isSystem: def.isSystem,
+              permissions: def.permissions,
+            }),
+          );
+          this.logger.log(`Created role "${def.name}"`);
+        }
         continue;
       }
 
@@ -61,12 +68,10 @@ export class RolesBootstrapService implements OnApplicationBootstrap {
       const role = await this.roles.findOne({ where: { name: def.name } });
       if (!role) continue;
 
-      const result: unknown = await this.users.query(
+      await this.users.query(
         'UPDATE users SET "roleId" = $1 WHERE role = $2 AND "roleId" IS NULL',
         [role.id, def.legacy],
       );
-      this.logger.log(`Linked users with the old role ${def.legacy} to "${def.name}"`);
-      void result;
     }
   }
 }

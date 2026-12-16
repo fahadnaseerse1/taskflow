@@ -1,10 +1,4 @@
-import {
-  IsEmail,
-  IsEnum,
-  IsOptional,
-  IsString,
-  MinLength,
-} from 'class-validator';
+﻿import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 import { Role } from '../user.entity';
 
 export class CreateUserDto {
@@ -19,6 +13,11 @@ export class CreateUserDto {
   @MinLength(8)
   password: string;
 
+  @IsOptional()
+  @IsUUID()
+  roleId?: string;
+
+  // The old way of choosing a role. Still accepted.
   @IsOptional()
   @IsEnum(Role)
   role?: Role;

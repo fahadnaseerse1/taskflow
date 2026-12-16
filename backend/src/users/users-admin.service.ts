@@ -1,4 +1,5 @@
-import {
+﻿import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -7,10 +8,12 @@ import * as bcrypt from 'bcrypt';
 import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { legacyRoleFor } from '../roles/legacy-role';
 import { Role, User } from './user.entity';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { EditUserDto } from './dto/edit-user.dto';
+import { ChangeRoleDto } from './dto/change-role.dto';
 
 export interface AdminActor {
   id: string;
@@ -34,14 +37,19 @@ export class UsersAdminService {
       name: dto.name,
       email: dto.email,
       passwordHash,
-      role: dto.role ?? Role.USER,
+      ...(dto.roleId ? { roleId: dto.roleId } : { role: dto.role ?? Role.USER }),
     });
 
     await this.events.log({
       type: EventType.USER_CREATED,
       actorId: actor.id,
       actorName: actor.email,
-      payload: { userId: user.id, email: user.email, role: user.role },
+      payload: {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        roleId: user.roleId,
+      },
     });
     return user;
   }
@@ -69,30 +77,44 @@ export class UsersAdminService {
     return updated;
   }
 
-  async changeRole(id: string, role: Role, actor: AdminActor): Promise<User> {
+  async changeRole(
+    id: string,
+    dto: ChangeRoleDto,
+    actor: AdminActor,
+  ): Promise<User> {
+    if (!dto.roleId && !dto.role) {
+      throw new BadRequestException('Send a roleId');
+    }
     if (id === actor.id) {
       throw new ForbiddenException('You cannot change your own role');
     }
-    const user = await this.users.findById(id);
-    if (user.role === role) return user;
+
+    const user = await this.users.findByIdWithRole(id);
+    const targetId =
+      dto.roleId ?? (await this.users.roleIdFor(dto.role as Role));
+    if (!targetId) throw new BadRequestException('That role does not exist');
+
+    const target = await this.users.findRoleById(targetId);
+    if (user.roleId === target.id) return user;
 
     if (
       user.role === Role.SUPER_ADMIN &&
       user.isActive &&
+      legacyRoleFor(target.name) !== Role.SUPER_ADMIN &&
       (await this.users.countActiveSuperAdmins()) <= 1
     ) {
       throw new ConflictException('The last active super admin cannot be demoted');
     }
 
-    const previous = user.role;
-    const updated = await this.users.update(id, { role });
+    const from = user.accessRole?.name ?? user.role;
+    const updated = await this.users.setAccessRole(id, target.id);
     await this.events.log({
       type: EventType.USER_ROLE_CHANGED,
       actorId: actor.id,
       actorName: actor.email,
-      payload: { userId: id, email: user.email, from: previous, to: role },
+      payload: { userId: id, email: user.email, from, to: target.name },
     });
-    this.realtime.syncRole(id, role);
+    this.realtime.syncRole(id, updated.role);
     return updated;
   }
 

@@ -1,4 +1,4 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+﻿import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
 export enum EventType {
@@ -9,6 +9,9 @@ export enum EventType {
   USER_ROLE_CHANGED = 'USER_ROLE_CHANGED',
   USER_DEACTIVATED = 'USER_DEACTIVATED',
   USER_REACTIVATED = 'USER_REACTIVATED',
+  ROLE_CREATED = 'ROLE_CREATED',
+  ROLE_UPDATED = 'ROLE_UPDATED',
+  ROLE_DELETED = 'ROLE_DELETED',
   TASK_CREATED = 'TASK_CREATED',
   TASK_UPDATED = 'TASK_UPDATED',
   TASK_ASSIGNED = 'TASK_ASSIGNED',
