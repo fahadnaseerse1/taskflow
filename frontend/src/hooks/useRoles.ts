@@ -40,6 +40,17 @@ function useRefreshRoles() {
   }
 }
 
+export function useCreatePermission() {
+  const refresh = useRefreshRoles()
+  return useMutation({
+    mutationFn: async (input: { module: string; label: string }) => {
+      const { data } = await api.post<PermissionInfo>('/roles/permissions', input)
+      return data
+    },
+    onSuccess: refresh,
+  })
+}
+
 export function useCreateRole() {
   const refresh = useRefreshRoles()
   return useMutation({

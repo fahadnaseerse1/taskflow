@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import Sidebar from '../components/Sidebar'
 import {
+  useCreatePermission,
   useCreateRole,
   useDeleteRole,
   usePermissionCatalog,
@@ -16,6 +17,79 @@ const primary =
   'min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink disabled:opacity-60'
 const secondary =
   'min-h-11 rounded-lg border border-line px-4 py-2 font-semibold disabled:opacity-60'
+
+function RightForm({ onClose }: { onClose: () => void }) {
+  const { data: catalog } = usePermissionCatalog()
+  const create = useCreatePermission()
+  const [module, setModule] = useState('')
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState('')
+
+  const modules = [...new Set((catalog ?? []).map((p) => p.module))]
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    create.mutate(
+      { module: module.trim(), label: label.trim() },
+      {
+        onSuccess: onClose,
+        onError: (err) => setError(getErrorMessage(err)),
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <h2 className="text-xl font-bold">New access right</h2>
+
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        Group (pick one or type a new one)
+        <input
+          required
+          minLength={2}
+          maxLength={30}
+          list="right-groups"
+          value={module}
+          onChange={(e) => setModule(e.target.value)}
+          className={field}
+        />
+      </label>
+      <datalist id="right-groups">
+        {modules.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        What does this right allow?
+        <input
+          required
+          minLength={3}
+          maxLength={60}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          className={field}
+        />
+      </label>
+
+      {error && (
+        <p role="alert" className="text-sm font-medium">
+          {error}
+        </p>
+      )}
+
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={onClose} className={secondary}>
+          Cancel
+        </button>
+        <button type="submit" disabled={create.isPending} className={primary}>
+          {create.isPending ? 'Saving…' : 'Save right'}
+        </button>
+      </div>
+    </form>
+  )
+}
 
 function RoleForm({ role, onClose }: { role: AccessRole | null; onClose: () => void }) {
   const { data: catalog, error: catalogError } = usePermissionCatalog()
@@ -118,6 +192,7 @@ export default function RolesPage() {
   const remove = useDeleteRole()
   // undefined = form closed, null = new role, a role = editing it
   const [editing, setEditing] = useState<AccessRole | null | undefined>(undefined)
+  const [addingRight, setAddingRight] = useState(false)
   const [actionError, setActionError] = useState('')
 
   const onDelete = (role: AccessRole) => {
@@ -135,14 +210,21 @@ export default function RolesPage() {
       <main className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold">Roles & access</h1>
-          <button onClick={() => setEditing(null)} className={primary}>
-            + New role
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => setAddingRight(true)} className={secondary}>
+              + New right
+            </button>
+            <button onClick={() => setEditing(null)} className={primary}>
+              + New role
+            </button>
+          </div>
         </div>
 
         {actionError && <p role="alert" className="font-medium">{actionError}</p>}
         {isPending && <p className="text-muted">Loading roles…</p>}
         {error && <p role="alert">{getErrorMessage(error)}</p>}
+
+        {addingRight && <RightForm onClose={() => setAddingRight(false)} />}
 
         {editing !== undefined && (
           <RoleForm

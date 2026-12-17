@@ -13,7 +13,7 @@
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequirePermissions } from '../common/permissions.decorator';
 import { PermissionsGuard } from '../common/permissions.guard';
-import { PERMISSIONS } from './permissions';
+import { CreatePermissionDto } from './dto/create-permission.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { RoleActor, RolesService } from './roles.service';
@@ -33,7 +33,17 @@ export class RolesController {
   @Get('permissions')
   @RequirePermissions('roles:view')
   permissions() {
-    return PERMISSIONS;
+    return this.roles.listPermissions();
+  }
+
+  // The service also checks that the person is a Super Admin
+  @Post('permissions')
+  @RequirePermissions('roles:create')
+  createPermission(
+    @Body() dto: CreatePermissionDto,
+    @Req() req: { user: RoleActor },
+  ) {
+    return this.roles.createPermission(dto, req.user);
   }
 
   @Post()

@@ -1,13 +1,11 @@
 ﻿import {
   ArrayUnique,
   IsArray,
-  IsIn,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { ALL_PERMISSION_KEYS } from '../permissions';
 
 export class UpdateRoleDto {
   @IsOptional()
@@ -21,9 +19,10 @@ export class UpdateRoleDto {
   @MaxLength(200)
   description?: string;
 
+  // RolesService checks that every right really exists
   @IsOptional()
   @IsArray()
   @ArrayUnique()
-  @IsIn(ALL_PERMISSION_KEYS, { each: true })
+  @IsString({ each: true })
   permissions?: string[];
 }
