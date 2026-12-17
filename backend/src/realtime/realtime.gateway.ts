@@ -9,14 +9,19 @@ import {
 } from '@nestjs/websockets';
 import { instanceToPlain } from 'class-transformer';
 import { Server, Socket } from 'socket.io';
-import { hasAdminPower } from '../common/role-utils';
+import { effectivePermissions } from '../roles/effective-permissions';
 import { Task } from '../tasks/task.entity';
+import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 
+// People in this room receive changes to every task
 export const ADMINS_ROOM = 'admins';
 export const userRoom = (userId: string) => `user:${userId}`;
 
 type MaybeId = string | null | undefined;
+
+const seesAllTasks = (user: User) =>
+  effectivePermissions(user).includes('tasks:view-all');
 
 @WebSocketGateway({
   cors: { origin: ['http://localhost:5173'], credentials: true },
@@ -44,11 +49,11 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
       });
 
-      const user = await this.users.findById(payload.sub);
+      const user = await this.users.findByIdWithRole(payload.sub);
       if (!user.isActive) throw new Error('Inactive user');
 
       const rooms = [userRoom(user.id)];
-      if (hasAdminPower(user.role)) rooms.push(ADMINS_ROOM);
+      if (seesAllTasks(user)) rooms.push(ADMINS_ROOM);
 
       client.data.userId = user.id;
       await client.join(rooms);
@@ -64,7 +69,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (client.data.userId) {
       this.logger.log(`Client disconnected: user ${client.data.userId}`);
     }
-  } 
+  }
 
   private safe(task: unknown): unknown {
     return instanceToPlain(task);
@@ -78,10 +83,13 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     return target;
   }
 
-  syncRole(userId: string, role: string): void {
-    const sockets = this.server.in(userRoom(userId));
-    if (hasAdminPower(role)) sockets.socketsJoin(ADMINS_ROOM);
-    else sockets.socketsLeave(ADMINS_ROOM);
+  // Called after someone's role changes
+  syncRole(userId: string, _role?: string): void {
+    void this.users.findByIdWithRole(userId).then((user) => {
+      const sockets = this.server.in(userRoom(userId));
+      if (seesAllTasks(user)) sockets.socketsJoin(ADMINS_ROOM);
+      else sockets.socketsLeave(ADMINS_ROOM);
+    });
   }
 
   disconnectUser(userId: string): void {

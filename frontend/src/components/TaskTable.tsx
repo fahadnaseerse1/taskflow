@@ -1,6 +1,5 @@
 import type { AssignableUser } from '../hooks/useAssignableUsers'
 import type { Task, TaskStatus, User } from '../types'
-import { hasAdminPower } from '../lib/roles'
 import {
   PRIORITY_CLASS,
   PRIORITY_LABEL,
@@ -43,7 +42,7 @@ export default function TaskTable({
     )
   }
 
-  const isAdmin = hasAdminPower(currentUser.role)
+  const can = (key: string) => currentUser.permissions?.includes(key) ?? false
 
   return (
     <div className="overflow-hidden rounded-xl border border-line">
@@ -62,9 +61,10 @@ export default function TaskTable({
       <ul className="divide-y divide-line">
         {tasks.map((task) => {
           const isCreator = task.createdById === currentUser.id
-          const isAssignee = task.assignedToId === currentUser.id
-          const canEdit = isAdmin || isCreator || isAssignee
-          const canDelete = isAdmin || isCreator
+          const isOwn = isCreator || task.assignedToId === currentUser.id
+          const canEdit = isOwn || can('tasks:update-any')
+          const canAssign = isOwn || can('tasks:assign-any')
+          const canDelete = isCreator || can('tasks:delete-any')
 
           return (
             <li
@@ -97,7 +97,7 @@ export default function TaskTable({
                 {PRIORITY_LABEL[task.priority]}
               </span>
 
-              {canEdit ? (
+              {canAssign ? (
                 <select
                   aria-label={`Assignee of ${task.title}`}
                   value={task.assignedToId ?? ''}

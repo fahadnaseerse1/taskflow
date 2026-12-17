@@ -10,7 +10,7 @@ import { UsersService } from '../users/users.service';
 import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { hasAdminPower } from '../common/role-utils';
+import { effectivePermissions } from '../roles/effective-permissions';
 import { Task, TaskStatus } from './task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -19,7 +19,11 @@ export interface Actor {
   id: string;
   email?: string;
   role: Role | string;
+  permissions?: string[];
 }
+
+const has = (actor: Actor, key: string) =>
+  actor.permissions?.includes(key) ?? false;
 
 @Injectable()
 export class TasksService {
@@ -60,8 +64,8 @@ export class TasksService {
     return full;
   }
 
-  // Admins see every task. Everyone else sees only tasks assigned to
-  // them or created by them, whatever filters they send.
+  // People with "see every task" get everything. Everyone else gets only
+  // tasks assigned to them or created by them, whatever filters they send.
   findAll(
     filters: { status?: TaskStatus; assignedToId?: string },
     actor: Actor,
@@ -71,7 +75,7 @@ export class TasksService {
     if (filters.assignedToId) base.assignedToId = filters.assignedToId;
 
     let where: FindOptionsWhere<Task> | FindOptionsWhere<Task>[];
-    if (hasAdminPower(actor.role)) {
+    if (has(actor, 'tasks:view-all')) {
       where = base;
     } else if (!filters.assignedToId || filters.assignedToId === actor.id) {
       where = [
@@ -103,7 +107,7 @@ export class TasksService {
 
   async update(id: string, dto: UpdateTaskDto, actor: Actor): Promise<Task> {
     const task = await this.findOne(id);
-    this.assertCanEdit(task, actor);
+    this.assertOwnOr(task, actor, 'tasks:update-any');
 
     if (dto.title !== undefined) task.title = dto.title;
     if (dto.description !== undefined) task.description = dto.description;
@@ -128,7 +132,7 @@ export class TasksService {
 
   async assign(id: string, userId: string, actor: Actor): Promise<Task> {
     const task = await this.findOne(id);
-    this.assertCanEdit(task, actor);
+    this.assertOwnOr(task, actor, 'tasks:assign-any');
 
     const previousAssigneeId = task.assignedToId;
     const assignee = await this.users.findById(userId);
@@ -156,16 +160,19 @@ export class TasksService {
     }
 
     // The previous assignee can no longer see this task, unless they
-    // created it or are an admin.
+    // created it or may see every task.
     if (
       previousAssigneeId &&
       previousAssigneeId !== assignee.id &&
       previousAssigneeId !== full.createdById
     ) {
       const previous = await this.users
-        .findById(previousAssigneeId)
+        .findByIdWithRole(previousAssigneeId)
         .catch(() => null);
-      if (previous && !hasAdminPower(previous.role)) {
+      if (
+        previous &&
+        !effectivePermissions(previous).includes('tasks:view-all')
+      ) {
         this.realtime.taskRemovedFrom(previous.id, id);
       }
     }
@@ -175,8 +182,8 @@ export class TasksService {
 
   async remove(id: string, actor: Actor): Promise<{ deleted: boolean }> {
     const task = await this.findOne(id);
-    if (!hasAdminPower(actor.role) && task.createdById !== actor.id) {
-      throw new ForbiddenException('Only the creator or an admin can delete');
+    if (!has(actor, 'tasks:delete-any') && task.createdById !== actor.id) {
+      throw new ForbiddenException('You cannot delete this task');
     }
 
     // Remember who could see it, because removing clears the entity's id
@@ -198,16 +205,17 @@ export class TasksService {
 
   private canView(task: Task, actor: Actor): boolean {
     return (
-      hasAdminPower(actor.role) ||
+      has(actor, 'tasks:view-all') ||
       task.createdById === actor.id ||
       task.assignedToId === actor.id
     );
   }
 
-  private assertCanEdit(task: Task, actor: Actor): void {
-    const isCreator = task.createdById === actor.id;
-    const isAssignee = task.assignedToId === actor.id;
-    if (!hasAdminPower(actor.role) && !isCreator && !isAssignee) {
+  // Your own task (created or assigned), or the matching "any task" right
+  private assertOwnOr(task: Task, actor: Actor, key: string): void {
+    const own =
+      task.createdById === actor.id || task.assignedToId === actor.id;
+    if (!own && !has(actor, key)) {
       throw new ForbiddenException('You cannot modify this task');
     }
   }
