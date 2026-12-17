@@ -23,7 +23,7 @@ export default function App() {
       <Route
         path="/admin/users"
         element={
-          <ProtectedRoute superAdminOnly>
+          <ProtectedRoute permission="users:view">
             <UsersPage />
           </ProtectedRoute>
         }
@@ -39,7 +39,7 @@ export default function App() {
       <Route
         path="/admin/roles"
         element={
-          <ProtectedRoute superAdminOnly>
+          <ProtectedRoute permission="roles:view">
             <RolesPage />
           </ProtectedRoute>
         }

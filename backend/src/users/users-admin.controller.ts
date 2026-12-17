@@ -9,9 +9,8 @@
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles } from '../common/roles.decorator';
-import { Role } from './user.entity';
+import { RequirePermissions } from '../common/permissions.decorator';
+import { PermissionsGuard } from '../common/permissions.guard';
 import { AdminActor, UsersAdminService } from './users-admin.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { EditUserDto } from './dto/edit-user.dto';
@@ -19,17 +18,18 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 import { SetActiveDto } from './dto/set-active.dto';
 
 @Controller('admin/users')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.SUPER_ADMIN)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class UsersAdminController {
   constructor(private readonly admin: UsersAdminService) {}
 
   @Post()
+  @RequirePermissions('users:create')
   create(@Body() dto: CreateUserDto, @Req() req: { user: AdminActor }) {
     return this.admin.create(dto, req.user);
   }
 
   @Patch(':id')
+  @RequirePermissions('users:edit')
   edit(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: EditUserDto,
@@ -39,6 +39,7 @@ export class UsersAdminController {
   }
 
   @Patch(':id/role')
+  @RequirePermissions('users:change-role')
   changeRole(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ChangeRoleDto,
@@ -48,6 +49,7 @@ export class UsersAdminController {
   }
 
   @Patch(':id/active')
+  @RequirePermissions('users:deactivate')
   setActive(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetActiveDto,

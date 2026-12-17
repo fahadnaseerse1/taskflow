@@ -9,6 +9,7 @@ import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { legacyRoleFor } from '../roles/legacy-role';
+import { AccessRole } from '../roles/role.entity';
 import { Role, User } from './user.entity';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -18,6 +19,8 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 export interface AdminActor {
   id: string;
   email?: string;
+  role?: string;
+  permissions?: string[];
 }
 
 @Injectable()
@@ -28,16 +31,50 @@ export class UsersAdminService {
     private readonly realtime: RealtimeGateway,
   ) {}
 
+  // Only a Super Admin may hand out a role bigger than their own
+  private assertCanAssign(actor: AdminActor, role: AccessRole): void {
+    if (actor.role === Role.SUPER_ADMIN) return;
+    const held = actor.permissions ?? [];
+    if (
+      legacyRoleFor(role.name) === Role.SUPER_ADMIN ||
+      role.permissions.some((key) => !held.includes(key))
+    ) {
+      throw new ForbiddenException(
+        'You cannot give a role with rights you do not have',
+      );
+    }
+  }
+
+  // Only a Super Admin may change someone bigger than themselves
+  private async assertCanManage(actor: AdminActor, id: string): Promise<void> {
+    if (actor.role === Role.SUPER_ADMIN) return;
+    const user = await this.users.findByIdWithRole(id);
+    const held = actor.permissions ?? [];
+    if (
+      user.role === Role.SUPER_ADMIN ||
+      user.accessRole?.permissions.some((key) => !held.includes(key))
+    ) {
+      throw new ForbiddenException(
+        'You cannot change a user who has rights you do not have',
+      );
+    }
+  }
+
   async create(dto: CreateUserDto, actor: AdminActor): Promise<User> {
     if (await this.users.findByEmail(dto.email)) {
       throw new ConflictException('Email already registered');
     }
+    const roleId =
+      dto.roleId ?? (await this.users.roleIdFor(dto.role ?? Role.USER));
+    if (!roleId) throw new BadRequestException('That role does not exist');
+    this.assertCanAssign(actor, await this.users.findRoleById(roleId));
+
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.users.create({
       name: dto.name,
       email: dto.email,
       passwordHash,
-      ...(dto.roleId ? { roleId: dto.roleId } : { role: dto.role ?? Role.USER }),
+      roleId,
     });
 
     await this.events.log({
@@ -55,6 +92,7 @@ export class UsersAdminService {
   }
 
   async edit(id: string, dto: EditUserDto, actor: AdminActor): Promise<User> {
+    await this.assertCanManage(actor, id);
     const user = await this.users.findById(id);
     const changes: Partial<User> = {};
 
@@ -88,6 +126,7 @@ export class UsersAdminService {
     if (id === actor.id) {
       throw new ForbiddenException('You cannot change your own role');
     }
+    await this.assertCanManage(actor, id);
 
     const user = await this.users.findByIdWithRole(id);
     const targetId =
@@ -96,6 +135,7 @@ export class UsersAdminService {
 
     const target = await this.users.findRoleById(targetId);
     if (user.roleId === target.id) return user;
+    this.assertCanAssign(actor, target);
 
     if (
       user.role === Role.SUPER_ADMIN &&
@@ -126,6 +166,7 @@ export class UsersAdminService {
     if (id === actor.id) {
       throw new ForbiddenException('You cannot change your own active status');
     }
+    await this.assertCanManage(actor, id);
     const user = await this.users.findById(id);
     if (user.isActive === isActive) return user;
 

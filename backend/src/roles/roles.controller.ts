@@ -2,6 +2,7 @@
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -23,9 +24,13 @@ import { RoleActor, RolesService } from './roles.service';
 export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
+  // The Users page needs role names too, so either right is enough
   @Get()
-  @RequirePermissions('roles:view')
-  list() {
+  list(@Req() req: { user: RoleActor }) {
+    const held = req.user.permissions;
+    if (!held.includes('roles:view') && !held.includes('users:view')) {
+      throw new ForbiddenException('You cannot see the roles');
+    }
     return this.roles.list();
   }
 

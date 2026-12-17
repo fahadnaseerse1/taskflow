@@ -1,10 +1,9 @@
 import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { Role } from './user.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles } from '../common/roles.decorator';
+import { RequirePermissions } from '../common/permissions.decorator';
+import { PermissionsGuard } from '../common/permissions.guard';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)
@@ -31,8 +30,8 @@ export class UsersController {
   }
 
   @Get()
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('users:view')
   findAll() {
     return this.users.findAll();
   }
