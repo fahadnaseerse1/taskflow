@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import Sidebar from '../components/Sidebar'
 import StatCard from '../components/StatCard'
 import UserFormDialog from '../components/UserFormDialog'
@@ -9,19 +9,19 @@ import {
   useChangeRole,
   useSetActive,
 } from '../hooks/useAdminUsers'
+import { useRoles } from '../hooks/useRoles'
 import { getErrorMessage } from '../lib/errors'
-import { ROLE_LABEL, ROLES } from '../lib/userLabels'
-import type { Role } from '../types'
 
 export default function UsersPage() {
   const { user: me } = useAuth()
   const { data: users, isPending, isError, error, refetch } = useAdminUsers()
+  const { data: roles } = useRoles()
   const changeRole = useChangeRole()
   const setActive = useSetActive()
 
   const [creating, setCreating] = useState(false)
   const [query, setQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL')
+  const [roleFilter, setRoleFilter] = useState('ALL')
   const [actionError, setActionError] = useState('')
 
   const busy = changeRole.isPending || setActive.isPending
@@ -30,7 +30,7 @@ export default function UsersPage() {
   const q = query.trim().toLowerCase()
   const visible = (users ?? []).filter(
     (u) =>
-      (roleFilter === 'ALL' || u.role === roleFilter) &&
+      (roleFilter === 'ALL' || u.roleId === roleFilter) &&
       (q === '' ||
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q)),
@@ -117,13 +117,13 @@ export default function UsersPage() {
                 <select
                   id="role-filter"
                   value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value as Role | 'ALL')}
+                  onChange={(e) => setRoleFilter(e.target.value)}
                   className="min-h-11 rounded-lg border border-line bg-page px-3 text-ink focus:outline-2 focus:outline-acc"
                 >
                   <option value="ALL">All roles</option>
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
+                  {(roles ?? []).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
                     </option>
                   ))}
                 </select>
@@ -132,11 +132,12 @@ export default function UsersPage() {
 
             <UsersTable
               users={visible}
+              roles={roles ?? []}
               currentUserId={me.id}
               busy={busy}
-              onChangeRole={(u, role) => {
+              onChangeRole={(u, roleId) => {
                 setActionError('')
-                changeRole.mutate({ id: u.id, role }, { onError: onFail })
+                changeRole.mutate({ id: u.id, roleId }, { onError: onFail })
               }}
               onToggleActive={(u) => {
                 if (

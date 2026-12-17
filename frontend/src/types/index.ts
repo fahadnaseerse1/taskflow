@@ -1,6 +1,11 @@
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'USER'
+﻿export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'USER'
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH'
+
+export interface RoleRef {
+  id: string
+  name: string
+}
 
 export interface User {
   id: string
@@ -8,8 +13,25 @@ export interface User {
   email: string
   role: Role
   isActive: boolean
+  roleId?: string | null
+  accessRole?: RoleRef | null
   createdAt: string
   updatedAt: string
+}
+
+export interface AccessRole {
+  id: string
+  name: string
+  description: string | null
+  isSystem: boolean
+  permissions: string[]
+  userCount: number
+}
+
+export interface PermissionInfo {
+  key: string
+  module: string
+  label: string
 }
 
 export interface Task {

@@ -1,19 +1,19 @@
-import type { Role, User } from '../types'
+﻿import type { AccessRole, User } from '../types'
 import { initials } from '../lib/taskLabels'
 import {
   ACTIVE_CLASS,
   INACTIVE_CLASS,
   ROLE_CLASS,
   ROLE_LABEL,
-  ROLES,
   formatJoined,
 } from '../lib/userLabels'
 
 interface Props {
   users: User[]
+  roles: AccessRole[]
   currentUserId: string
   busy: boolean
-  onChangeRole: (user: User, role: Role) => void
+  onChangeRole: (user: User, roleId: string) => void
   onToggleActive: (user: User) => void
 }
 
@@ -24,6 +24,7 @@ const SELECT =
 
 export default function UsersTable({
   users,
+  roles,
   currentUserId,
   busy,
   onChangeRole,
@@ -53,6 +54,7 @@ export default function UsersTable({
       <ul className="divide-y divide-line">
         {users.map((u) => {
           const isSelf = u.id === currentUserId
+          const roleName = u.accessRole?.name ?? ROLE_LABEL[u.role]
 
           return (
             <li
@@ -81,20 +83,21 @@ export default function UsersTable({
               <span className="flex flex-col gap-1">
                 <select
                   aria-label={`Role of ${u.name}`}
-                  value={u.role}
-                  disabled={busy || isSelf}
+                  value={u.roleId ?? ''}
+                  disabled={busy || isSelf || roles.length === 0}
                   title={isSelf ? 'You cannot change your own role' : undefined}
-                  onChange={(e) => onChangeRole(u, e.target.value as Role)}
+                  onChange={(e) => onChangeRole(u, e.target.value)}
                   className={SELECT}
                 >
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
+                  {!u.roleId && <option value="">{roleName}</option>}
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
                     </option>
                   ))}
                 </select>
                 <span className={`${PILL} ${ROLE_CLASS[u.role]} md:hidden`}>
-                  {ROLE_LABEL[u.role]}
+                  {roleName}
                 </span>
               </span>
 

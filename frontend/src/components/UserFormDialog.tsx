@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useCreateUser } from '../hooks/useAdminUsers'
+import { useRoles } from '../hooks/useRoles'
 import { getErrorMessage } from '../lib/errors'
-import { ROLE_LABEL, ROLES } from '../lib/userLabels'
-import type { Role } from '../types'
 
 const fieldClass =
   'min-h-11 w-full rounded-lg border border-line bg-page px-3 text-ink focus:outline-2 focus:outline-acc'
@@ -10,12 +9,18 @@ const fieldClass =
 export default function UserFormDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const createUser = useCreateUser()
+  const { data: roles } = useRoles()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<Role>('USER')
+  const [chosenRoleId, setChosenRoleId] = useState('')
   const [error, setError] = useState('')
+
+  // The plain User role is the default choice
+  const defaultRoleId =
+    roles?.find((r) => r.name === 'User')?.id ?? roles?.[0]?.id ?? ''
+  const roleId = chosenRoleId || defaultRoleId
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -25,8 +30,12 @@ export default function UserFormDialog({ onClose }: { onClose: () => void }) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!roleId) {
+      setError('Choose a role first.')
+      return
+    }
     createUser.mutate(
-      { name: name.trim(), email: email.trim().toLowerCase(), password, role },
+      { name: name.trim(), email: email.trim().toLowerCase(), password, roleId },
       {
         onSuccess: onClose,
         onError: (err) => setError(getErrorMessage(err)),
@@ -91,13 +100,13 @@ export default function UserFormDialog({ onClose }: { onClose: () => void }) {
           <label htmlFor="new-user-role" className="text-sm font-medium">Role</label>
           <select
             id="new-user-role"
-            value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
+            value={roleId}
+            onChange={(e) => setChosenRoleId(e.target.value)}
             className={fieldClass}
           >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
+            {(roles ?? []).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} ({r.permissions.length} rights)
               </option>
             ))}
           </select>
