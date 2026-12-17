@@ -1,10 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import ActivityPage from './pages/ActivityPage'
-import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import RolesPage from './pages/RolesPage'
 import UsersPage from './pages/UsersPage'
 
 export default function App() {
@@ -40,7 +40,7 @@ export default function App() {
         path="/admin/roles"
         element={
           <ProtectedRoute superAdminOnly>
-            <AdminPage title="Roles & access" />
+            <RolesPage />
           </ProtectedRoute>
         }
       />
