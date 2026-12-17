@@ -13,6 +13,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RequirePermissions } from '../common/permissions.decorator';
+import { PermissionsGuard } from '../common/permissions.guard';
 import { TaskStatus } from './task.entity';
 import { Actor, TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -25,6 +27,8 @@ export class TasksController {
   constructor(private readonly tasks: TasksService) {}
 
   @Post()
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('tasks:create')
   create(@Body() dto: CreateTaskDto, @Req() req: { user: Actor }) {
     return this.tasks.create(dto, req.user);
   }
