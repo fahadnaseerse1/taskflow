@@ -11,9 +11,10 @@ import { Roles } from '../common/roles.decorator';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  // Includes the role, so the screen can show its name
   @Get('me')
   getMe(@Req() req: { user: { id: string } }) {
-    return this.users.findById(req.user.id);
+    return this.users.findByIdWithRole(req.user.id);
   }
 
   @Patch('me')
