@@ -15,6 +15,8 @@ export interface User {
   isActive: boolean
   roleId?: string | null
   accessRole?: RoleRef | null
+  // Filled in for the signed-in person only
+  permissions?: string[]
   createdAt: string
   updatedAt: string
 }

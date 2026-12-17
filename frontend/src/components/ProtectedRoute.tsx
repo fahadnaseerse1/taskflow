@@ -5,14 +5,14 @@ import { isSuperAdmin } from '../lib/roles'
 
 export default function ProtectedRoute({
   children,
-  adminOnly = false,
+  permission,
   superAdminOnly = false,
 }: {
   children: ReactNode
-  adminOnly?: boolean
+  permission?: string
   superAdminOnly?: boolean
 }) {
-  const { user, loading, isAdmin } = useAuth()
+  const { user, loading } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -24,7 +24,7 @@ export default function ProtectedRoute({
   if (superAdminOnly && !isSuperAdmin(user.role)) {
     return <Navigate to="/" replace />
   }
-  if (adminOnly && !isAdmin) {
+  if (permission && !user.permissions?.includes(permission)) {
     return <Navigate to="/" replace />
   }
   return <>{children}</>

@@ -31,7 +31,7 @@ export default function App() {
       <Route
         path="/admin/activity"
         element={
-          <ProtectedRoute superAdminOnly>
+          <ProtectedRoute permission="activity:view">
             <ActivityPage />
           </ProtectedRoute>
         }

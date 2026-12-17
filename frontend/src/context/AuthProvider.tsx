@@ -22,6 +22,15 @@ function saveToken(token: string | null) {
   }
 }
 
+// The profile plus the rights this person holds right now
+async function loadUser(): Promise<User> {
+  const [profile, me] = await Promise.all([
+    api.get<User>('/users/me'),
+    api.get<{ permissions: string[] }>('/auth/me'),
+  ])
+  return { ...profile.data, permissions: me.data.permissions }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState<boolean>(() => readToken() !== null)
@@ -30,10 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!readToken()) return
     let cancelled = false
-    api
-      .get<User>('/users/me')
-      .then(({ data }) => {
-        if (!cancelled) setUser(data)
+    loadUser()
+      .then((loaded) => {
+        if (!cancelled) setUser(loaded)
       })
       .catch(() => saveToken(null))
       .finally(() => {
@@ -47,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const { data } = await api.post<AuthResponse>('/auth/login', { email, password })
     saveToken(data.accessToken)
-    setUser(data.user)
+    setUser(await loadUser())
   }, [])
 
   const register = useCallback(
@@ -58,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
       })
       saveToken(data.accessToken)
-      setUser(data.user)
+      setUser(await loadUser())
     },
     [],
   )
