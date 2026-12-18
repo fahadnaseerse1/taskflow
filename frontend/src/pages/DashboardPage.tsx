@@ -33,6 +33,8 @@ export default function DashboardPage() {
   const busy =
     updateStatus.isPending || assignTask.isPending || deleteTask.isPending
 
+  const canCreate = user?.permissions?.includes('tasks:create') ?? false
+
   const count = (status: string) =>
     tasks?.filter((t) => t.status === status).length ?? 0
 
@@ -56,12 +58,14 @@ export default function DashboardPage() {
               {live ? 'Live' : 'Offline'}
             </span>
           </div>
-          <button
-            onClick={() => setCreating(true)}
-            className="min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink"
-          >
-            + New task
-          </button>
+          {canCreate && (
+            <button
+              onClick={() => setCreating(true)}
+              className="min-h-11 rounded-lg bg-acc px-4 py-2 font-semibold text-acc-ink"
+            >
+              + New task
+            </button>
+          )}
         </div>
 
         {actionError && (
@@ -123,7 +127,7 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {creating && <TaskFormDialog onClose={() => setCreating(false)} />}
+      {creating && canCreate && <TaskFormDialog onClose={() => setCreating(false)} />}
     </div>
   )
 }
