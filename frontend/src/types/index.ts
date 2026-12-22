@@ -51,6 +51,15 @@ export interface Task {
   updatedAt: string
 }
 
+export interface AppNotification {
+  id: string
+  type: string
+  message: string
+  taskId: string | null
+  isRead: boolean
+  createdAt: string
+}
+
 export interface AuthResponse {
   accessToken: string
   user: User

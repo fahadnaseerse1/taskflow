@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
 
 const linkBase =
@@ -23,7 +24,10 @@ export default function Sidebar() {
 
   return (
     <aside className="flex flex-wrap items-center gap-3 border-b border-line bg-side p-4 md:min-h-screen md:w-60 md:flex-none md:flex-col md:items-stretch md:border-b-0 md:border-r md:p-6">
-      <div className="text-xl font-bold text-acc md:mb-4">TaskFlow</div>
+      <div className="flex items-center justify-between gap-3 md:mb-4">
+        <div className="text-xl font-bold text-acc">TaskFlow</div>
+        <NotificationBell />
+      </div>
 
       <nav aria-label="Main" className="flex flex-wrap gap-1 md:flex-col">
         <NavLink to="/" end className={navClass}>

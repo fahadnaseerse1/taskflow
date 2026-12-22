@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { AssignableUser } from '../hooks/useAssignableUsers'
 import type { Task, TaskStatus, User } from '../types'
 import {
@@ -34,6 +36,17 @@ export default function TaskTable({
   onAssign,
   onDelete,
 }: Props) {
+  const [params] = useSearchParams()
+  const focusId = params.get('task')
+
+  // Opened from a notification: bring that task into view
+  useEffect(() => {
+    if (!focusId) return
+    document
+      .getElementById(`task-${focusId}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [focusId, tasks.length])
+
   if (tasks.length === 0) {
     return (
       <p className="rounded-xl border border-line p-6 text-muted">
@@ -65,11 +78,15 @@ export default function TaskTable({
           const canEdit = isOwn || can('tasks:update-any')
           const canAssign = isOwn || can('tasks:assign-any')
           const canDelete = isCreator || can('tasks:delete-any')
+          const focused = task.id === focusId
 
           return (
             <li
               key={task.id}
-              className={`grid grid-cols-2 items-center gap-3 px-4 py-3.5 text-sm ${COLS}`}
+              id={`task-${task.id}`}
+              className={`grid grid-cols-2 items-center gap-3 px-4 py-3.5 text-sm ${COLS} ${
+                focused ? 'bg-side outline-2 -outline-offset-2 outline-acc' : ''
+              }`}
             >
               <span className="col-span-2 font-semibold md:col-span-1">{task.title}</span>
 

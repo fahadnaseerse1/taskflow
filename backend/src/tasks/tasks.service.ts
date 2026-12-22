@@ -10,6 +10,7 @@ import { UsersService } from '../users/users.service';
 import { EventsService } from '../events/events.service';
 import { EventType } from '../events/event-log.schema';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 import { effectivePermissions } from '../roles/effective-permissions';
 import { Task, TaskStatus } from './task.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -25,6 +26,12 @@ export interface Actor {
 const has = (actor: Actor, key: string) =>
   actor.permissions?.includes(key) ?? false;
 
+const STATUS_TEXT: Record<string, string> = {
+  TODO: 'To do',
+  IN_PROGRESS: 'In progress',
+  DONE: 'Done',
+};
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -32,7 +39,16 @@ export class TasksService {
     private readonly users: UsersService,
     private readonly events: EventsService,
     private readonly realtime: RealtimeGateway,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  private async actorName(actor: Actor): Promise<string> {
+    try {
+      return (await this.users.findById(actor.id)).name;
+    } catch {
+      return actor.email ?? 'Someone';
+    }
+  }
 
   async create(dto: CreateTaskDto, actor: Actor): Promise<Task> {
     if (dto.assignedToId) await this.users.findById(dto.assignedToId);
@@ -60,6 +76,12 @@ export class TasksService {
     this.realtime.taskCreated(full);
     if (full.assignedToId && full.assignedToId !== actor.id) {
       this.realtime.taskAssigned(full.assignedToId, full);
+      await this.notifications.send(
+        full.assignedToId,
+        'TASK_ASSIGNED',
+        `${await this.actorName(actor)} assigned you "${full.title}"`,
+        full.id,
+      );
     }
     return full;
   }
@@ -109,6 +131,8 @@ export class TasksService {
     const task = await this.findOne(id);
     this.assertOwnOr(task, actor, 'tasks:update-any');
 
+    const previousStatus = task.status;
+
     if (dto.title !== undefined) task.title = dto.title;
     if (dto.description !== undefined) task.description = dto.description;
     if (dto.status !== undefined) task.status = dto.status;
@@ -127,6 +151,23 @@ export class TasksService {
 
     const full = await this.findOne(id);
     this.realtime.taskUpdated(full);
+
+    if (full.status !== previousStatus) {
+      const name = await this.actorName(actor);
+      const recipients = new Set(
+        [full.createdById, full.assignedToId].filter(
+          (userId): userId is string => !!userId && userId !== actor.id,
+        ),
+      );
+      for (const userId of recipients) {
+        await this.notifications.send(
+          userId,
+          'TASK_STATUS',
+          `${name} moved "${full.title}" to ${STATUS_TEXT[full.status] ?? full.status}`,
+          full.id,
+        );
+      }
+    }
     return full;
   }
 
@@ -157,6 +198,14 @@ export class TasksService {
     this.realtime.taskUpdated(full);
     if (assignee.id !== actor.id) {
       this.realtime.taskAssigned(assignee.id, full);
+      if (previousAssigneeId !== assignee.id) {
+        await this.notifications.send(
+          assignee.id,
+          'TASK_ASSIGNED',
+          `${await this.actorName(actor)} assigned you "${full.title}"`,
+          full.id,
+        );
+      }
     }
 
     // The previous assignee can no longer see this task, unless they

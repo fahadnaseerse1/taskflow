@@ -9,6 +9,7 @@ import { TasksModule } from './tasks/tasks.module';
 import { EventsModule } from './events/events.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RolesModule } from './roles/roles.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { RolesModule } from './roles/roles.module';
     EventsModule,
     RealtimeModule,
     RolesModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

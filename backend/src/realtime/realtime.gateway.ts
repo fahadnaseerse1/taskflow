@@ -121,4 +121,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   taskAssigned(userId: string, task: Task): void {
     this.server.to(userRoom(userId)).emit('task:assigned', this.safe(task));
   }
+
+  notify(userId: string, notification: unknown): void {
+    this.server
+      .to(userRoom(userId))
+      .emit('notification:new', this.safe(notification));
+  }
 }
