@@ -41,14 +41,6 @@ export function useNotifications(enabled: boolean) {
         const list = old ?? []
         return list.some((n) => n.id === item.id) ? list : [item, ...list]
       })
-
-      if (
-        document.hidden &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
-      ) {
-        new Notification('TaskFlow', { body: item.message })
-      }
     })
 
     return () => {
@@ -75,18 +67,10 @@ export function useNotifications(enabled: boolean) {
 
   const items = data ?? []
 
-  // Asks the browser once. Pop-ups only show while TaskFlow is open in a tab.
-  const allowBrowserAlerts = () => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      void Notification.requestPermission()
-    }
-  }
-
   return {
     items,
     unread: items.filter((n) => !n.isRead).length,
     markRead: (id: string) => markRead.mutate(id),
     markAllRead: () => markAllRead.mutate(),
-    allowBrowserAlerts,
   }
 }

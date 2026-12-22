@@ -7,8 +7,7 @@ import type { AppNotification } from '../types'
 export default function NotificationBell() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { items, unread, markRead, markAllRead, allowBrowserAlerts } =
-    useNotifications(!!user)
+  const { items, unread, markRead, markAllRead } = useNotifications(!!user)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -28,11 +27,6 @@ export default function NotificationBell() {
     }
   }, [open])
 
-  const toggle = () => {
-    if (!open) allowBrowserAlerts()
-    setOpen(!open)
-  }
-
   const openItem = (item: AppNotification) => {
     if (!item.isRead) markRead(item.id)
     setOpen(false)
@@ -43,7 +37,7 @@ export default function NotificationBell() {
     <div ref={box} className="relative">
       <button
         type="button"
-        onClick={toggle}
+        onClick={() => setOpen(!open)}
         aria-label={`Notifications, ${unread} unread`}
         aria-expanded={open}
         className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line"
