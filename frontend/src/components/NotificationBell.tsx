@@ -30,7 +30,7 @@ export default function NotificationBell() {
   const openItem = (item: AppNotification) => {
     if (!item.isRead) markRead(item.id)
     setOpen(false)
-    if (item.taskId) navigate(`/?task=${item.taskId}`)
+    if (item.taskId) navigate(`/tasks/${item.taskId}`)
   }
 
   return (

@@ -43,6 +43,12 @@ export function useNotifications(enabled: boolean) {
       })
     })
 
+    socket.on('notification:cleared', ({ taskId }: { taskId: string }) => {
+      queryClient.setQueryData<AppNotification[]>(notificationsKey, (old) =>
+        old?.filter((n) => n.taskId !== taskId),
+      )
+    })
+
     return () => {
       socket.disconnect()
     }

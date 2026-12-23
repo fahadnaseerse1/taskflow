@@ -32,6 +32,12 @@ const STATUS_TEXT: Record<string, string> = {
   DONE: 'Done',
 };
 
+const PRIORITY_TEXT: Record<string, string> = {
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+};
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -131,7 +137,13 @@ export class TasksService {
     const task = await this.findOne(id);
     this.assertOwnOr(task, actor, 'tasks:update-any');
 
-    const previousStatus = task.status;
+    const before = {
+      title: task.title,
+      description: task.description ?? '',
+      status: task.status,
+      priority: task.priority,
+      due: task.dueDate ? new Date(task.dueDate).getTime() : null,
+    };
 
     if (dto.title !== undefined) task.title = dto.title;
     if (dto.description !== undefined) task.description = dto.description;
@@ -152,20 +164,47 @@ export class TasksService {
     const full = await this.findOne(id);
     this.realtime.taskUpdated(full);
 
-    if (full.status !== previousStatus) {
+    // The person who worked on the task has dealt with its alerts
+    await this.notifications.clearForUser(actor.id, id);
+
+    // What really changed, in words
+    const changes: string[] = [];
+    if (full.title !== before.title) changes.push('title');
+    if ((full.description ?? '') !== before.description) {
+      changes.push('description');
+    }
+    if (full.status !== before.status) {
+      changes.push(`status to ${STATUS_TEXT[full.status] ?? full.status}`);
+    }
+    if (full.priority !== before.priority) {
+      changes.push(`priority to ${PRIORITY_TEXT[full.priority] ?? full.priority}`);
+    }
+    const due = full.dueDate ? new Date(full.dueDate).getTime() : null;
+    if (due !== before.due) changes.push('due date');
+
+    if (changes.length > 0) {
       const name = await this.actorName(actor);
+      let message: string;
+      if (changes.length > 1) {
+        message = `${name} updated "${full.title}" (${changes.join(', ')})`;
+      } else if (full.status !== before.status) {
+        message = `${name} moved "${full.title}" to ${
+          STATUS_TEXT[full.status] ?? full.status
+        }`;
+      } else {
+        message = `${name} changed the ${changes[0].replace(
+          ' to ' + (PRIORITY_TEXT[full.priority] ?? ''),
+          '',
+        )} of "${full.title}"`;
+      }
+
       const recipients = new Set(
         [full.createdById, full.assignedToId].filter(
           (userId): userId is string => !!userId && userId !== actor.id,
         ),
       );
       for (const userId of recipients) {
-        await this.notifications.send(
-          userId,
-          'TASK_STATUS',
-          `${name} moved "${full.title}" to ${STATUS_TEXT[full.status] ?? full.status}`,
-          full.id,
-        );
+        await this.notifications.send(userId, 'TASK_UPDATED', message, full.id);
       }
     }
     return full;
@@ -196,6 +235,9 @@ export class TasksService {
 
     const full = await this.findOne(id);
     this.realtime.taskUpdated(full);
+
+    await this.notifications.clearForUser(actor.id, id);
+
     if (assignee.id !== actor.id) {
       this.realtime.taskAssigned(assignee.id, full);
       if (previousAssigneeId !== assignee.id) {
@@ -249,6 +291,7 @@ export class TasksService {
     });
 
     this.realtime.taskDeleted(id, [createdById, assignedToId]);
+    await this.notifications.clearForTask(id);
     return { deleted: true };
   }
 
@@ -260,7 +303,6 @@ export class TasksService {
     );
   }
 
-  // Your own task (created or assigned), or the matching "any task" right
   private assertOwnOr(task: Task, actor: Actor, key: string): void {
     const own =
       task.createdById === actor.id || task.assignedToId === actor.id;
