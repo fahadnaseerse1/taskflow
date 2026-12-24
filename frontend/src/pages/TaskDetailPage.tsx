@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import CommentsSection from '../components/CommentsSection'
 import Sidebar from '../components/Sidebar'
 import { useAuth } from '../context/useAuth'
 import { useAssignableUsers } from '../hooks/useAssignableUsers'
@@ -281,6 +282,7 @@ export default function TaskDetailPage() {
             <h1 className="text-3xl font-bold">{task.title}</h1>
             <Details task={task} canEdit={canEdit} canAssign={canAssign} />
             <Description key={task.updatedAt} task={task} canEdit={canEdit} />
+            <CommentsSection taskId={task.id} />
           </>
         )}
       </main>

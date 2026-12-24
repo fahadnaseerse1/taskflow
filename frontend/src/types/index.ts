@@ -60,6 +60,15 @@ export interface AppNotification {
   createdAt: string
 }
 
+export interface TaskComment {
+  id: string
+  taskId: string
+  content: string
+  mentions: string[]
+  createdAt: string
+  author: { id: string; name: string }
+}
+
 export interface AuthResponse {
   accessToken: string
   user: User
