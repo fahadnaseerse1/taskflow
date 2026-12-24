@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { tasksKey } from './useTasks'
 import { notificationsKey } from './useNotifications'
-import type { Task } from '../types'
+import type { Task, TaskPriority, TaskStatus } from '../types'
 
 export function useTask(id: string | undefined) {
   return useQuery({
@@ -16,16 +16,40 @@ export function useTask(id: string | undefined) {
   })
 }
 
-export function useUpdateTask(id: string) {
+function useRefresh() {
   const queryClient = useQueryClient()
+  return () => {
+    queryClient.invalidateQueries({ queryKey: tasksKey })
+    queryClient.invalidateQueries({ queryKey: notificationsKey })
+  }
+}
+
+export interface TaskChanges {
+  title?: string
+  description?: string
+  status?: TaskStatus
+  priority?: TaskPriority
+  dueDate?: string
+}
+
+export function useUpdateTask(id: string) {
+  const refresh = useRefresh()
   return useMutation({
-    mutationFn: async (changes: { title?: string; description?: string }) => {
+    mutationFn: async (changes: TaskChanges) => {
       const { data } = await api.patch<Task>(`/tasks/${id}`, changes)
       return data
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tasksKey })
-      queryClient.invalidateQueries({ queryKey: notificationsKey })
+    onSuccess: refresh,
+  })
+}
+
+export function useAssignTaskTo(id: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { data } = await api.patch<Task>(`/tasks/${id}/assign`, { userId })
+      return data
     },
+    onSuccess: refresh,
   })
 }
